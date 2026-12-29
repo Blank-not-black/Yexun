@@ -206,7 +206,35 @@ export function Preview({doc,opts,back,show,notify,run,busy,ai,encrypted}){
     </>}
   </section>
 }
-export function Manager({info,run,close,pick}){
+export function AddFolder({info,done}){
+  const [path,setPath]=useState(''),[pending,setPending]=useState(false),[error,setError]=useState('')
+  async function choose(){
+    setPending(true);setError('')
+    try{
+      const answer=await api('pick')
+      if(answer.path)setPath(answer.path)
+    }catch{setError('无法打开选择器，请填写完整路径。')}
+    finally{setPending(false)}
+  }
+  async function submit(e){
+    e.preventDefault()
+    if(!path.trim()||pending||info.busy)return
+    setPending(true);setError('')
+    try{
+      await api('settings',{addRoot:path.trim()})
+      setPath('');await done()
+    }catch(err){setError(err.message)}
+    finally{setPending(false)}
+  }
+  return <form className="folder-entry" onSubmit={submit}>
+    <div><input value={path} onChange={e=>setPath(e.target.value)} aria-label="文件夹路径" placeholder="粘贴本机文件夹路径" disabled={pending}/>
+    {info.picker&&<button type="button" onClick={choose} disabled={pending}><FolderOpen/>浏览</button>}</div>
+    {error&&<p role="alert">{error}</p>}
+    <button type="submit" className="primary" disabled={!path.trim()||pending||info.busy}>{pending?'请稍候…':'添加并开始索引'}</button>
+  </form>
+}
+
+export function Manager({info,run,close,pick,added,quit}){
   const stats=info.stats||{},focus=info.focus||{}
   const sum=o=>Object.values(o).reduce((a,b)=>a+b,0)
   return <div className="shade" onClick={close}><div className="dialog" role="dialog" aria-label="索引管理" onClick={e=>e.stopPropagation()}>
@@ -216,6 +244,7 @@ export function Manager({info,run,close,pick}){
     <div className="counts">{Object.entries(stats).filter(([s])=>s!=='ready').map(([s,n])=>
       <button key={s} onClick={()=>{pick(s==='locked'?'locked':'issues');close()}}>{labels[s]}<b>{n}</b></button>)}</div>
     <h4>索引位置</h4>{info.roots?.map(r=><p className="path" key={r}><Folder/>{r}</p>)}
+    {info.encrypted&&<AddFolder info={info} done={added}/>}
     <p className="help">{info.ocr?'已启用本机 OCR':'未配置 OCR'}{info.interval?' · 打开时每 '+info.interval+' 秒检查变更':''}</p>
     <div className="securebox">
       <h3><ShieldCheck/>{info.encrypted?'SQLCipher · 当前 Windows 账户解锁':'当前使用未加密的旧库'}</h3>
@@ -227,7 +256,7 @@ export function Manager({info,run,close,pick}){
       <button disabled={info.busy||!info.semantic?.available} onClick={()=>run('settings',{semantic:true})}>补全语义索引</button></div>
     </div>
     {info.notice&&<p className="help">{info.notice}</p>}
-    <div className="actions"><button disabled={info.busy} onClick={()=>run('scan',{retry:true})}>重试未提取文件</button>
+    <div className="actions"><button disabled={info.busy} onClick={quit}>退出页寻</button><button disabled={info.busy} onClick={()=>run('scan',{retry:true})}>重试未提取文件</button>
     <button disabled={info.busy} className="primary" onClick={()=>run('scan')}><RotateCw/>{info.busy?'正在更新':'立即更新'}</button></div>
   </div></div>
 }

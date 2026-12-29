@@ -1,6 +1,20 @@
 .dialog h3{font-size:16px;display:flex;align-items:center;gap:9px;margin:18px 0 12px}
 .dialog h3 svg{color:#2670ef}
 .dialog p,.toast{overflow-wrap:anywhere}
+.first-library{display:grid;place-items:center;min-height:100dvh;background:#f1f5fb;overflow:auto;padding:24px}
+.first-library section{background:white;border:1px solid #dae3f1;border-radius:18px;box-shadow:0 12px 52px #133b7410;padding:clamp(24px,5vw,48px);width:min(100%,560px)}
+.welcome-logo,.folder-entry>div,.folder-entry button{display:flex;align-items:center;gap:10px}
+.welcome-logo{color:#075cdb;font-size:20px;font-weight:700}
+.first-library h1{letter-spacing:.01em;font-size:26px;margin:34px 0 10px}
+.first-library p,.first-library small{display:block;line-height:1.7;color:#52637b}
+.first-library .quit{color:#52637b;font-size:13px;padding:0;margin-top:24px}
+.folder-entry{margin:18px 0}
+.folder-entry input{flex:1;min-width:0;border:1px solid var(--rim);padding:10px;border-radius:8px;font-size:15px}
+.folder-entry button{justify-content:center;border:1px solid var(--rim);padding:10px 12px;border-radius:8px;white-space:nowrap}
+.folder-entry button.primary{width:100%;color:white;background:#0c60dc;margin-top:12px;border:0}
+.folder-entry button:disabled{opacity:.54}
+.folder-entry p[role=alert]{font-size:14px;color:#b33022}
+.dialog>.actions{flex-wrap:wrap}
 .taginput{width:100%;margin:7px 0}
 .tagline{font-size:13px;color:#075fc2;margin-left:auto}
 .securebox{background:#f2f6fd;border-radius:12px;padding:16px;font-size:14px}

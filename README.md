@@ -9,9 +9,21 @@
 - **离线语义检索** 使用可选的 BGE 中文模型，按段落生成向量。可在 CPU 或支持 DirectML 的显卡上建库。
 - **本机数据** 由用户选择索引目录。新建索引使用 SQLCipher，Windows DPAPI 保护数据库密钥和配置。搜索历史默认关闭。
 
-本项目处于早期版本，界面为简体中文。使用 [AGPL-3.0-or-later](LICENSE)。本仓库提供源码和构建脚本，不含预编译程序、个人数据或模型权重。
+本项目处于早期版本，界面为简体中文。使用 [AGPL-3.0-or-later](LICENSE)。
 
-## 在 Windows 上运行
+## 下载安装
+
+从 [GitHub Releases](https://github.com/Blank-not-black/Yexun/releases/latest) 下载 Windows x64 安装包 `Yexun-Setup-0.3.0-x64.exe`。使用 Windows 10 1809 或更高版本，推荐 Windows 11。当前版本未做代码签名，可用 PowerShell 的 `Get-FileHash` 与同页 `SHA256SUMS.txt` 核对。
+
+1. 双击安装包，按提示安装到当前账户。已包含 Python、网页界面、OCR 桥接程序和中文语义模型。扫描件识别仍需要 Windows 安装对应的 OCR 语言组件。
+2. 从开始菜单打开「页寻」。点击「浏览」或粘贴一个本机文档目录，选择「添加并开始索引」。第一次建库期间可先用关键词搜索，语义索引会在后台补全。
+3. 通过「索引管理」添加更多目录、启用小型文档压缩包或创建加密备份。不会注册全局快捷键，也不会自动扫描整块磁盘。
+
+升级前请在「索引管理」中退出页寻。0.2 加密库会自动沿用，旧明文库请参阅[迁移说明](docs/usage.md)。从 Windows 设置卸载后，文档、索引和备份均保留。索引默认位于 `%LOCALAPPDATA%\Yexun\Data`，仅保留此目录无法保证换电脑后解锁，请保留原件。
+
+需要自行构建安装包时请参阅 [Windows 打包说明](packaging/README.md) 和[组件许可](packaging/COMPONENTS.md)。
+
+## 从源码运行
 
 准备 Windows 10/11 x64、Python 3.13 x64 和 Node.js 22.12+。需要 OCR 时请安装对应的 Windows 语言识别组件。构建脚本使用 Windows 系统的 .NET Framework C# 编译器。下列命令在 PowerShell 中执行。
 
@@ -70,7 +82,7 @@ OCR 对手写、公式和低分辨率页面可能有误，建议对照原件。�
 
 ```powershell
 & $py -m pip install python-docx
-& $py -m unittest test_yexun test_plus -v
+& $py -m unittest test_yexun test_plus test_desktop -v
 ```
 
 测试使用临时样本。完整覆盖需要原生 OCR、语言组件、向量模型和可用的 Windows 用户配置。检查输出中的跳过项。修改网页后重新执行 `npm --prefix web run build`。修改 OCR 桥接代码后重新执行 `.\build-ocr.cmd`。

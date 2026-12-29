@@ -2,7 +2,7 @@ import React,{useEffect,useState,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {X,Menu,Search,SlidersHorizontal,Download,Sparkles} from 'lucide-react'
 import {api,modes,hints} from './api'
-import {Icon,Select,Sidebar,Preview,Results,Manager} from './parts'
+import {Icon,Select,Sidebar,Preview,Results,Manager,AddFolder} from './parts'
 import './style.css'
 import {LibraryPanel} from './library'
 import './library.css'
@@ -17,6 +17,7 @@ function App(){
   const [toast,setToast]=useState(''),[waiting,setWaiting]=useState(false)
   const [revision,refresh]=useState(0)
   const [library,setLibrary]=useState(false),[dark,setDark]=useState(false)
+  const [exited,setExited]=useState(false)
   const record=useRef(false)
   const timer=useRef(),previous=useRef(false),last=useRef(''),request=useRef(),field=useRef()
   function notify(text){clearTimeout(timer.current);setToast(text);timer.current=setTimeout(()=>setToast(''),5000)}
@@ -33,6 +34,7 @@ function App(){
     }catch(e){notify(e.message)}
   }
   useEffect(()=>{
+    if(exited)return
     status()
     const loop=setInterval(status,3500)
     const hot=e=>{
@@ -41,7 +43,7 @@ function App(){
     }
     window.addEventListener('keydown',hot)
     return ()=>{clearInterval(loop);window.removeEventListener('keydown',hot)}
-  },[])
+  },[exited])
   async function load(offset=0){
     request.current?.abort()
     const ac=new AbortController()
@@ -105,7 +107,25 @@ function App(){
       setMode('boolean');setDraft(q);apply({mode:'boolean',q,...advanced})
     }catch(e){notify(e.message)}finally{setWaiting(false)}
   }
+  async function added(){
+    previous.current=true
+    await status();setManage(false);recall({scope:'all'});refresh(x=>x+1)
+    notify('文件夹已添加，正在建立本机索引')
+  }
+  async function quit(){
+    try{await api('quit');setExited(true);window.close()}catch(e){notify(e.message)}
+  }
+  if(exited)return <div className="empty">页寻已退出，可以关闭此窗口。</div>
   if(!opts)return <div className="empty">{toast||'正在读取本地索引…'}</div>
+  if(info.encrypted&&info.roots?.length===0)return <main className="first-library">
+    <section><div className="welcome-logo"><Search/>页寻</div>
+      <h1>从一个文件夹开始</h1>
+      <p>选择存放课件、笔记或文档的文件夹。页寻会搜索其中的文件和子文件夹，原件保持不变。</p>
+      <AddFolder info={info} done={added}/>
+      <small>索引保存在本机，由当前 Windows 账户解锁。以后可以在「索引管理」添加更多位置。</small>
+      <button className="quit" onClick={quit}>退出页寻</button>
+    </section>
+  </main>
   const active=Object.keys(filters).some(k=>opts[k])
   return <div className={'shell '+(dark?'night':'')}>
     {menu&&<div className="mask" onClick={()=>setMenu(false)}/>}
@@ -149,7 +169,7 @@ function App(){
         <Preview key={current?.id} doc={current} opts={opts} back={()=>setPreview(false)} show={preview} notify={notify} run={run} busy={info.busy} ai={info.ai} encrypted={info.encrypted}/>
       </div>
     </main>
-    {manage&&<Manager info={info} run={run} close={()=>setManage(false)} pick={choose}/>}
+    {manage&&<Manager info={info} run={run} close={()=>setManage(false)} pick={choose} added={added} quit={quit}/>}
     {library&&<LibraryPanel info={info} run={run} recall={recall} close={()=>setLibrary(false)} notify={notify}/>}
     {toast&&<div role="status" className="toast">{toast}</div>}
   </div>

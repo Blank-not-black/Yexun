@@ -28,6 +28,65 @@ HIDDEN=getattr(subprocess,'CREATE_NO_WINDOW',0)
 render_lock=threading.Lock()
 
 
+def check_root(value,data,others=()):
+    value=str(value).strip().strip('"')
+    if not value or not Path(value).is_absolute() or value.startswith(('\\\\','//')):
+        raise ValueError('请输入本机文件夹的完整路径')
+    try:
+        path=Path(value).resolve(strict=True)
+        if not path.is_dir() or path.anchor==str(path) or path==Path.home().resolve():
+            raise ValueError('请选择具体的文档文件夹')
+        for reserved in (Path(data).resolve(),HERE):
+            if reserved.is_relative_to(path) or path.is_relative_to(reserved):
+                raise ValueError('请避开程序和索引所在目录')
+        if any(path.is_relative_to(Path(p)) or Path(p).is_relative_to(path) for p in others):
+            raise ValueError('与现有索引位置重复或重叠')
+        with os.scandir(path):
+            pass
+    except (OSError,RuntimeError) as e:
+        raise ValueError('找不到文件夹或没有读取权限') from e
+    return str(path)
+
+
+def initialize(folder,roots):
+    folder.mkdir(parents=True,exist_ok=True)
+    if (folder/'config.json').exists():
+        raise FileExistsError('该目录存在旧版配置')
+    vault.write_profile(folder,dict(roots=roots,exclude=[],priority=[],workers=2,
+                        ocr='',interval=90,semantic=semantic.available(),archives=False),create=True)
+    connect(folder,True).close()
+
+
+def show(url):
+    edge=Path(os.environ.get('ProgramFiles(x86)',''))/'Microsoft/Edge/Application/msedge.exe'
+    if edge.is_file():
+        subprocess.Popen([str(edge),'--app='+url])
+    else:
+        webbrowser.open(url)
+
+
+def activation_event(folder):
+    """Repeat invocations wake the first process without storing a session URL."""
+    import ctypes
+    import hashlib
+    api=ctypes.WinDLL('kernel32',use_last_error=True)
+    api.CreateEventW.restype=ctypes.c_void_p
+    name='Local\\Yexun.Open.'+hashlib.sha256(os.fsencode(str(folder.resolve()).casefold())).hexdigest()
+    handle=ctypes.c_void_p(api.CreateEventW(None,False,False,name))
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    if ctypes.get_last_error()==183:
+        api.SetEvent(handle)
+        api.CloseHandle(handle)
+        return None
+    # Inno checks this handle before updating the installed program.
+    if (HERE/'Yexun.exe').is_file():
+        api.CreateMutexW.restype=ctypes.c_void_p
+        if not api.CreateMutexW(None,False,'Local\\Yexun.Desktop.Running'):
+            raise ctypes.WinError(ctypes.get_last_error())
+    return lambda: api.WaitForSingleObject(handle,0)==0
+
+
 def page_image(doc,num):
     if doc['ext'] not in ['pdf',*IMAGES] or doc['protected']:
         raise ValueError('仅支持未加密 PDF 和图片的原文预览')
@@ -95,6 +154,8 @@ class Library:
         self.token=secrets.token_urlsafe(32)
         self.gate=threading.Lock()
         self.busy=False
+        self.exiting=False
+        self.picking=threading.Lock()
         self.last_active=time.monotonic()
         self.notice=''
         self.server=ThreadingHTTPServer(('127.0.0.1',port),Handler)
@@ -105,7 +166,7 @@ class Library:
 
     def start_scan(self,task):
         with self.gate:
-            if self.busy:
+            if self.busy or self.exiting:
                 raise ValueError('索引正在更新，请稍候再试')
             self.busy=True
             self.notice=''
@@ -116,7 +177,8 @@ class Library:
                     vault.migrate(self.folder,dest)
                     self.notice='加密备份已校验并保存到 '+str(dest)
                     return
-                p=subprocess.Popen([sys.executable,str(HERE/'catalog.py'),str(self.folder)],
+                worker=Path(sys.executable).with_name('python.exe') if os.name=='nt' else Path(sys.executable)
+                p=subprocess.Popen([str(worker),'-B','-X','utf8',str(HERE/'catalog.py'),str(self.folder)],
                                    creationflags=HIDDEN,stdin=subprocess.PIPE,
                                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 assert p.stdin
@@ -142,6 +204,7 @@ class Library:
         stats=dict(db.execute('select state,count(*) from docs group by state'))
         focus=dict(db.execute('select state,count(*) from docs where priority group by state'))
         return dict(stats=stats,focus=focus,roots=self.cfg['roots'],busy=self.busy,notice=self.notice,
+                    picker=(HERE/'Yexun.exe').is_file(),
                     encrypted=(self.folder/vault.PROFILE).is_file(),semantic=semantic.statistics(db),
                     archives=self.cfg.get('archives',False),record=self.cfg.get('history',False),
                     lockedPDF=db.execute("select count(*) from docs where state='locked' and ext='pdf'").fetchone()[0],
@@ -172,6 +235,22 @@ class Library:
                 db.execute('delete from history')
                 db.commit()
                 return {}
+            if op=='quit':
+                with self.gate:
+                    if self.busy:
+                        raise ValueError('请等待索引更新完成')
+                    self.exiting=True
+                threading.Thread(target=self.server.shutdown,daemon=True).start()
+                return {}
+            if op=='pick':
+                if not (HERE/'Yexun.exe').is_file() or not self.picking.acquire(False):
+                    raise ValueError('请直接填写文件夹路径')
+                try:
+                    chosen=subprocess.run([str(HERE/'Yexun.exe'),'--pick'],capture_output=True,
+                                          timeout=300,check=True,creationflags=HIDDEN)
+                    return dict(path=chosen.stdout.decode('utf-8-sig').strip())
+                finally:
+                    self.picking.release()
             if op=='settings':
                 with self.gate:
                     if self.busy:
@@ -179,12 +258,14 @@ class Library:
                     if not (self.folder/vault.PROFILE).is_file():
                         raise ValueError('请先把旧版数据迁移到加密库')
                     new=dict(self.cfg)
+                    if 'addRoot' in params:
+                        new['roots']=[*new['roots'],check_root(params['addRoot'],self.folder,new['roots'])]
                     for key in ('history','archives','semantic'):
                         if key in params:
                             new[key]=bool(params[key])
                     vault.write_profile(self.folder,new)
                     self.cfg=new
-                if 'archives' in params or params.get('semantic'):
+                if 'addRoot' in params or 'archives' in params or params.get('semantic'):
                     self.start_scan({})
                 return {}
             if op=='backup':
@@ -323,13 +404,7 @@ def main():
     cli.add_argument('--enable-images',action='store_true')
     args=cli.parse_args()
     if args.init:
-        args.data.mkdir(parents=True,exist_ok=True)
-        if (args.data/'config.json').exists():
-            raise FileExistsError('该目录存在旧版配置')
-        vault.write_profile(args.data,dict(roots=[str(p.resolve()) for p in args.init if p.is_dir()],
-                    exclude=[],priority=[],workers=2,ocr='',interval=90,
-                    semantic=semantic.available(),archives=False),create=True)
-        connect(args.data,True).close()
+        initialize(args.data,[str(p.resolve(strict=True)) for p in args.init if p.is_dir()])
         return
     if args.migrate_to:
         print(vault.migrate(args.data,args.migrate_to))
@@ -363,29 +438,34 @@ def main():
         with closing(connect(args.data)) as db:
             print(json.dumps(search(db,dict(q=args.query,mode=args.mode)),ensure_ascii=False))
         return
+    wake=activation_event(args.data) if os.name=='nt' else lambda:False
+    if wake is None:
+        return
+    if not any((args.data/file).exists() for file in (vault.PROFILE,vault.INDEX,'config.json')):
+        initialize(args.data,[])
     app=Library(args.data)
     if args.headless:
         print(app.url,flush=True)
     else:
-        edge=Path(os.environ.get('ProgramFiles(x86)',''))/'Microsoft/Edge/Application/msedge.exe'
-        if edge.is_file():
-            subprocess.Popen([str(edge),'--app='+app.url])
-        else:
-            webbrowser.open(app.url)
+        show(app.url)
     def watch():
         while True:
-            time.sleep(3)
+            time.sleep(0.6)
             now=time.monotonic()
+            if wake() and not args.headless:
+                app.last_active=now
+                show(app.url)
             if not args.headless and not app.busy and now-app.last_active>180:
                 app.server.shutdown()
                 return
-            if not app.busy and now>=app.next_check and app.cfg.get('interval',90):
+            if not app.busy and not app.exiting and app.cfg['roots'] and now>=app.next_check and app.cfg.get('interval',90):
                 try:
                     app.start_scan({})
                 except ValueError:
                     pass
     threading.Thread(target=watch,daemon=True).start()
-    app.server.serve_forever()
+    with app.server:
+        app.server.serve_forever()
 
 
 if __name__=='__main__':
