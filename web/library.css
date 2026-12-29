@@ -1,0 +1,43 @@
+.dialog h3{font-size:16px;display:flex;align-items:center;gap:9px;margin:18px 0 12px}
+.dialog h3 svg{color:#2670ef}
+.dialog p,.toast{overflow-wrap:anywhere}
+.taginput{width:100%;margin:7px 0}
+.tagline{font-size:13px;color:#075fc2;margin-left:auto}
+.securebox{background:#f2f6fd;border-radius:12px;padding:16px;font-size:14px}
+.securebox h3{font-size:15px;margin-top:0}
+.securebox progress{display:block;width:100%;accent-color:#1166e5;height:10px;margin-bottom:7px}
+.securebox small,.saved small,.caption{color:#516582;font-size:13px}
+.securebox .actions{justify-content:flex-start;gap:12px;margin-top:12px;flex-wrap:wrap}
+.securebox .actions button{padding:0;color:#0a60d6}
+.toggle{display:flex;align-items:center;gap:8px;font-size:14px;min-height:39px;cursor:pointer}
+.toggle input,.filters .toggle input{width:15px;height:15px;margin:0}
+.saved{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.saved button:first-child{flex:1;min-width:0;display:flex;justify-content:space-between;height:42px;padding:5px;font-size:14px}
+.saved span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon.on{color:#065bdb;background:#e4efff}
+.status{padding-right:4px}
+.status .icon,.readtop .icon:first-of-type{margin-left:auto}
+.readtop{gap:7px}
+.numbered{display:flex}
+.numbered small{display:inline-block;flex:none;user-select:none;text-align:right;width:3.4em;color:#778295;padding-right:1em}
+.numbered span{min-width:0}
+.caption{padding:0 24px 12px}
+.dochead button.icon{padding:0;width:30px}
+.dochead{gap:5px}
+.filters{align-items:flex-end;row-gap:8px;column-gap:10px}
+.filters .select select{max-width:155px}
+.dialog .actions{flex-wrap:wrap;row-gap:8px}
+.night{background:#151b25;color:#e7edf6;--line:#344254;--muted:#abbaCF;--rim:#475568;color-scheme:dark}
+.night aside,.night .jumps,.night .filters,.night .dialog,.night .securebox,.night .preview,.night .paper.reading{background:#1e2836}
+.night .canvas{background:#121822}
+.night input,.night select,.night .input input{background:#151b25;color:#e7eef9}
+.night .rowtext p,.night .title small,.night .meta,.night .icon,.night .tagline,.night .nav svg,.night .meta svg,.night .title svg,.night .answer,.night .readtop,.night .caption,.night .filters label,.night .securebox small,.night .saved small,.night .unlock h2{color:#cddaf0}
+.night .nav.active,.night .outline.active,.night button:hover,.night .row.chosen .rowmain,.night .icon.on{background:#273f61;color:white}
+.night .primary:hover,.night .blue:hover{background:#0051d8}
+.night .securebox .actions button,.night .icon.on,.night .active svg{color:#91c2ff}
+.night mark{background:#8c640b;color:#fff7d3}
+.night .paper:not(.reading){background:white}
+.night hr{background:#344254}
+@media(max-width:1490px){.dochead button span{display:none}}
+@media(max-height:820px){.brand{min-height:60px;height:60px}.nav{min-height:38px;margin-bottom:1px}.bottom hr,aside hr{margin:10px}.status{padding-block:3px}}
+@media(max-width:640px){.dochead{gap:1px}.dochead .title strong{font-size:14px}.filters .toggle input{min-width:15px}.dochead button.icon{width:26px}.filters{align-items:center}.readtop{gap:3px;font-size:12px}}
